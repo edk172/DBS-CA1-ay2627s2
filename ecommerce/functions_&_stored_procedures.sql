@@ -84,3 +84,57 @@ BEGIN
     RETURN v_review_id;
 END;
 $$;
+
+
+-- Retrieve all reviews belonging to a member
+CREATE OR REPLACE FUNCTION public.get_reviews(
+    p_member_id INTEGER
+)
+RETURNS TABLE (
+    id INTEGER,
+    sale_order_item_id INTEGER,
+    order_id INTEGER,
+    product_id INTEGER,
+    product_name VARCHAR,
+    image_url VARCHAR,
+    rating INTEGER,
+    review_text TEXT,
+    created_at TIMESTAMP,
+    updated_at TIMESTAMP
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Validate that the member exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.member AS member_record
+        WHERE member_record.id = p_member_id
+    ) THEN
+        RAISE EXCEPTION 'Member does not exist.';
+    END IF;
+
+    -- Retrieve reviews with their associated purchase and product details
+    RETURN QUERY
+    SELECT
+        review_record.id,
+        review_record.sale_order_item_id,
+        purchase_order.id,
+        product.id,
+        product.name,
+        product.image_url,
+        review_record.rating,
+        review_record.review_text,
+        review_record.created_at,
+        review_record.updated_at
+    FROM public.review AS review_record
+    JOIN public.sale_order_item AS order_item
+        ON review_record.sale_order_item_id = order_item.id
+    JOIN public.sale_order AS purchase_order
+        ON order_item.sale_order_id = purchase_order.id
+    JOIN public.product AS product
+        ON order_item.product_id = product.id
+    WHERE purchase_order.member_id = p_member_id
+    ORDER BY review_record.updated_at DESC, review_record.id DESC;
+END;
+$$;
