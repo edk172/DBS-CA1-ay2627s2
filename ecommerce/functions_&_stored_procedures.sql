@@ -197,6 +197,71 @@ BEGIN
 END;
 $$;
 
+-- Retrieve completed purchases that have not been reviewed
+CREATE OR REPLACE FUNCTION public.get_reviewable_purchases(
+    p_member_id INTEGER
+)
+RETURNS TABLE (
+    sale_order_item_id INTEGER,
+    order_id INTEGER,
+    product_id INTEGER,
+    product_name VARCHAR,
+    image_url VARCHAR,
+    quantity NUMERIC,
+    order_datetime TIMESTAMP
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Validate that the member exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.member AS member_record
+        WHERE member_record.id = p_member_id
+    ) THEN
+        RAISE EXCEPTION 'Member does not exist.';
+    END IF;
+
+    -- Retrieve eligible purchases that have not been reviewed
+    RETURN QUERY
+    SELECT
+        MIN(order_item.id),
+        purchase_order.id,
+        product.id,
+        product.name,
+        product.image_url,
+        SUM(order_item.quantity),
+        purchase_order.order_datetime
+    FROM public.sale_order_item AS order_item
+    JOIN public.sale_order AS purchase_order
+        ON order_item.sale_order_id = purchase_order.id
+    JOIN public.product AS product
+        ON order_item.product_id = product.id
+    WHERE purchase_order.member_id = p_member_id
+        AND purchase_order.status = 'COMPLETED'
+        AND NOT EXISTS (
+            SELECT 1
+            FROM public.review AS review_record
+            JOIN public.sale_order_item AS reviewed_item
+                ON review_record.sale_order_item_id = reviewed_item.id
+            WHERE reviewed_item.sale_order_id = purchase_order.id
+                AND reviewed_item.product_id = product.id
+        )
+    GROUP BY
+        purchase_order.id,
+        product.id,
+        product.name,
+        product.image_url,
+        purchase_order.order_datetime
+    ORDER BY
+        purchase_order.order_datetime DESC,
+        purchase_order.id DESC,
+        product.name ASC,
+        product.id ASC;
+END;
+$$;
+
+
 -- Delete an existing review belonging to the member
 CREATE OR REPLACE FUNCTION public.delete_review(
     p_member_id INTEGER,

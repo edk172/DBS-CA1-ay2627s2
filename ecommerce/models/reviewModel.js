@@ -51,9 +51,28 @@ const deleteReview = async (memberId, reviewId) => {
   return result.rows[0].reviewId;
 };
 
+// Retrieve completed purchases that are eligible for review
+const getReviewablePurchases = async (memberId) => {
+  const result = await query(
+    `SELECT
+        sale_order_item_id,
+        order_id,
+        product_id,
+        product_name,
+        image_url,
+        quantity,
+        order_datetime::TEXT AS order_datetime
+     FROM public.get_reviewable_purchases($1)`,
+    [memberId]
+  );
+
+  return result.rows;
+};
+
 module.exports = {
   createReview,
   getReviews,
   updateReview,
   deleteReview,
+  getReviewablePurchases
 };
