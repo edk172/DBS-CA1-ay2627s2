@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Write a Review | HydroMax Shop</title>
+    <link rel="stylesheet" href="/product/retrieve/style.css">
+    <link rel="stylesheet" href="/review/style.css">
+</head>
+
+<body>
+    <nav class="navbar">
+    <a class="nav-brand" href="/product/retrieve">
+        <span class="nav-icon">💧</span>
+        <span>HydroMax Shop</span>
+    </a>
+
+    <div class="nav-links">
+        <span class="nav-welcome">
+            Welcome, <strong id="navUsername">User</strong>
+        </span>
+
+        <a href="/product/retrieve" class="nav-link">Products</a>
+
+        <a href="/review/retrieve/all" class="nav-link">
+            My Reviews
+        </a>
+
+        <a href="/review/create" class="nav-link">
+            Write a Review
+        </a>
+
+        <button id="logoutButton" class="btn-logout">
+            Logout
+        </button>
+    </div>
+    </nav>
+
+    <main class="page-container">
+        <section class="review-card">
+            <h1>Write a Review</h1>
+
+            <p class="page-description">
+                Share your experience with products from your completed orders.
+            </p>
+
+            <div id="message" class="message" role="status" hidden></div>
+
+            <form id="reviewForm">
+
+                <div class="form-group">
+                    <label for="purchaseSelect">Purchased Product</label>
+
+                    <select id="purchaseSelect" name="saleOrderItemId">
+                        <option value="">Loading eligible purchases...</option>
+                    </select>
+
+                    <p id="purchaseInfo" class="helper-text"></p>
+                </div>
+
+                <div class="form-group">
+                    <label id="ratingLabel">Rating</label>
+
+                    <input type="hidden" id="rating" name="rating" value="">
+
+                    <div class="rating-stars" role="group" aria-labelledby="ratingLabel">
+
+                        <button type="button" class="rating-star" data-rating="1"
+                        aria-label="1 star" aria-pressed="false">☆</button>
+
+                        <button type="button" class="rating-star" data-rating="2"
+                        aria-label="2 stars" aria-pressed="false">☆</button>
+
+                        <button type="button" class="rating-star" data-rating="3"
+                        aria-label="3 stars" aria-pressed="false">☆</button>
+
+                        <button type="button" class="rating-star" data-rating="4"
+                        aria-label="4 stars" aria-pressed="false">☆</button>
+
+                        <button type="button" class="rating-star" data-rating="5"
+                        aria-label="5 stars" aria-pressed="false">☆</button>
+                    </div>
+
+                    <span id="ratingDescription" class="rating-description" aria-live="polite">
+                        Select a rating
+                    </span>
+                </div>
+
+                <div class="form-group">
+                    <label for="reviewText">Your Review</label>
+
+                    <textarea
+                        id="reviewText"
+                        name="reviewText"
+                        rows="5"
+                        placeholder="Tell us about your experience..."
+                    ></textarea>
+                </div>
+
+                <div class="form-actions">
+                    <a href="/review/retrieve/all" class="btn-secondary">
+                        Cancel
+                    </a>
+
+                    <button
+                        type="submit"
+                        id="submitButton"
+                        class="btn-primary"
+                        disabled
+                    >
+                        Submit Review
+                    </button>
+                </div>
+
+            </form>
+        </section>
+    </main>
+
+    <footer class="footer">
+    <p>© 2025 HydroMax Shop · ST0525 Database Systems CA1</p>
+    </footer>
+
+    <script src="/review/create/script.js"></script>
+</body>
+</html>
