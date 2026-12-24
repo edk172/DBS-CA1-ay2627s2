@@ -196,3 +196,44 @@ BEGIN
     RETURN p_review_id;
 END;
 $$;
+
+-- Delete an existing review belonging to the member
+CREATE OR REPLACE FUNCTION public.delete_review(
+    p_member_id INTEGER,
+    p_review_id INTEGER
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_review_owner_id INTEGER;
+BEGIN
+    -- Retrieve the review owner's ID
+    SELECT purchase_order.member_id
+    INTO v_review_owner_id
+    FROM public.review AS review_record
+    JOIN public.sale_order_item AS order_item
+        ON review_record.sale_order_item_id = order_item.id
+    JOIN public.sale_order AS purchase_order
+        ON order_item.sale_order_id = purchase_order.id
+    WHERE review_record.id = p_review_id
+    FOR UPDATE OF review_record;
+
+    -- Validate that the review exists
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Review does not exist.';
+    END IF;
+
+    -- Validate review ownership
+    IF p_member_id IS NULL
+        OR v_review_owner_id IS DISTINCT FROM p_member_id THEN
+        RAISE EXCEPTION 'You can only delete your own reviews.';
+    END IF;
+
+    -- Delete the review
+    DELETE FROM public.review
+    WHERE id = p_review_id;
+
+    RETURN p_review_id;
+END;
+$$;
