@@ -138,3 +138,61 @@ BEGIN
     ORDER BY review_record.updated_at DESC, review_record.id DESC;
 END;
 $$;
+
+-- Update an existing review belonging to the member
+CREATE OR REPLACE FUNCTION public.update_review(
+    p_member_id INTEGER,
+    p_review_id INTEGER,
+    p_rating INTEGER,
+    p_review_text TEXT
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_review_owner_id INTEGER;
+BEGIN
+    -- Retrieve the review owner's ID
+    SELECT purchase_order.member_id
+    INTO v_review_owner_id
+    FROM public.review AS review_record
+    JOIN public.sale_order_item AS order_item
+        ON review_record.sale_order_item_id = order_item.id
+    JOIN public.sale_order AS purchase_order
+        ON order_item.sale_order_id = purchase_order.id
+    WHERE review_record.id = p_review_id
+    FOR UPDATE OF review_record;
+
+    -- Validate that the review exists
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Review does not exist.';
+    END IF;
+
+    -- Validate review ownership
+    IF p_member_id IS NULL
+        OR v_review_owner_id IS DISTINCT FROM p_member_id THEN
+        RAISE EXCEPTION 'You can only update your own reviews.';
+    END IF;
+
+    -- Validate rating
+    IF p_rating IS NULL OR p_rating NOT BETWEEN 1 AND 5 THEN
+        RAISE EXCEPTION 'Rating must be between 1 and 5.';
+    END IF;
+
+    -- Validate review text
+    IF p_review_text IS NULL
+        OR p_review_text !~ '[^[:space:]]' THEN
+        RAISE EXCEPTION 'Review text cannot be empty.';
+    END IF;
+
+    -- Update the review and its modification timestamp
+    UPDATE public.review
+    SET
+        rating = p_rating,
+        review_text = TRIM(p_review_text),
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = p_review_id;
+
+    RETURN p_review_id;
+END;
+$$;
