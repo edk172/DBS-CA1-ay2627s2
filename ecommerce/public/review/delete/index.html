@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delete Review - HydroMax Shop</title>
+
+    <link rel="stylesheet" href="/product/retrieve/style.css">
+    <link rel="stylesheet" href="/review/style.css">
+</head>
+
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="nav-brand">
+            <span class="nav-icon">💧</span>
+            <span>HydroMax Shop</span>
+        </div>
+
+        <div class="nav-links">
+            <span class="nav-welcome">
+                Welcome, <strong id="navUsername">User</strong>
+            </span>
+
+            <a href="/product/retrieve" class="nav-link">Products</a>
+            <a href="/review/retrieve/all" class="nav-link">My Reviews</a>
+            <a href="/review/create" class="nav-link">Write a Review</a>
+
+            <button class="btn-logout" id="logoutButton">Logout</button>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <div class="delete-review-panel">
+            <h1>Delete Review</h1>
+
+            <p class="review-subtitle">
+                Are you sure you want to delete this review?
+            </p>
+
+            <!-- Feedback Messages -->
+            <div id="message" class="message" role="status" hidden></div>
+
+            <!-- Deletion Warning -->
+            <div class="delete-warning">
+                <strong>⚠ This action cannot be undone.</strong>
+
+                <p>
+                    The review and all its associated comments and
+                    replies will be permanently deleted.
+                </p>
+            </div>
+
+            <!-- Purchase Details -->
+            <div class="review-card-header">
+                <div class="review-product-icon">🍶</div>
+
+                <div class="review-product-details">
+                    <h2 id="productName" class="review-product-name">
+                        Loading product...
+                    </h2>
+
+                    <p id="orderInfo" class="review-order-info"></p>
+
+                    <span id="verifiedPurchase"
+                        class="verified-purchase" hidden>
+                        ✓ Verified purchase
+                    </span>
+                </div>
+            </div>
+
+            <!-- Existing Review Details -->
+            <div class="review-rating">
+                <span id="ratingStars" class="display-stars"></span>
+                <span id="ratingValue" class="rating-value"></span>
+            </div>
+
+            <p id="reviewText" class="review-content"></p>
+            <p id="reviewDate" class="review-date"></p>
+
+            <!-- Confirmation Actions -->
+            <div class="delete-form-actions">
+                <a href="/review/retrieve/all"
+                    class="btn-cancel-update">
+                    Cancel
+                </a>
+
+                <button type="button" id="deleteButton"
+                    class="btn-confirm-delete" disabled>
+                    Delete Review
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>© 2025 HydroMax Shop · ST0525 Database Systems CA1</p>
+    </footer>
+
+    <script src="/review/delete/script.js"></script>
+</body>
+</html>

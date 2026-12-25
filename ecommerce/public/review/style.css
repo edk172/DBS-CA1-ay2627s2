@@ -475,3 +475,77 @@
         padding: 20px;
     }
 }
+
+/* Delete Review Page */
+.delete-review-panel {
+    max-width: 750px;
+    width: 100%;
+    margin: 20px auto;
+    padding: 32px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}
+
+.delete-review-panel h1 {
+    color: #1a1a2e;
+    margin-bottom: 10px;
+}
+
+/* Permanent Deletion Warning */
+.delete-warning {
+    background: #fff1f2;
+    border: 1px solid #fecdd3;
+    color: #991b1b;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 24px;
+}
+
+.delete-warning strong {
+    display: block;
+    margin-bottom: 8px;
+}
+
+.delete-warning p {
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+/* Delete Confirmation Actions */
+.delete-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 20px;
+    margin-top: 24px;
+    border-top: 1px solid #e8ecf0;
+}
+
+.btn-confirm-delete {
+    background: #dc3545;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 20px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-confirm-delete:hover {
+    background: #bb2d3b;
+}
+
+.btn-confirm-delete:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .delete-review-panel {
+        padding: 20px;
+    }
+}
