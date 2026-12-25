@@ -15,10 +15,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const logoutButton = document.getElementById("logoutButton");
 
     // Display feedback messages
+    let messageTimeout;
+
+// Display feedback messages
     function showMessage(message, type) {
+        clearTimeout(messageTimeout);
+
         messageElement.textContent = message;
         messageElement.className = `message ${type}`;
         messageElement.hidden = false;
+
+        // Automatically hide success messages after 4 seconds
+        if (type === "success") {
+            messageTimeout = setTimeout(() => {
+                messageElement.hidden = true;
+            }, 3000);
+        }
     }
 
     // Format database timestamps into readable dates
@@ -221,6 +233,14 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.clear();
         window.location.href = "/auth/login";
     });
+
+    // Display a success message from a completed review operation
+    const successMessage = sessionStorage.getItem("reviewSuccessMessage");
+
+    if (successMessage) {
+        showMessage(successMessage, "success");
+        sessionStorage.removeItem("reviewSuccessMessage");
+    }
 
     loadReviews();
 });
