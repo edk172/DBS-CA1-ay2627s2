@@ -302,3 +302,121 @@ BEGIN
     RETURN p_review_id;
 END;
 $$;
+
+-- ============================================
+-- COMMENT MANAGEMENT
+-- ============================================
+
+-- Create a top-level comment or a nested reply
+CREATE OR REPLACE FUNCTION public.create_comment(
+    p_member_id INTEGER,
+    p_review_id INTEGER,
+    p_comment_text TEXT,
+    p_parent_comment_id INTEGER DEFAULT NULL
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    review_author_id INTEGER;
+    parent_review_id INTEGER;
+    parent_author_id INTEGER;
+    new_comment_id INTEGER;
+
+BEGIN
+    -- Validate that the member exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.member
+        WHERE id = p_member_id
+    ) THEN
+        RAISE EXCEPTION 'Member does not exist.';
+    END IF;
+
+    -- Validate the comment content
+    IF p_comment_text IS NULL
+        OR p_comment_text !~ '[^[:space:]]' THEN
+
+        RAISE EXCEPTION 'Comment text cannot be empty.';
+    END IF;
+
+    -- Retrieve the review author through the purchase relationship
+    SELECT sale_order_record.member_id
+    INTO review_author_id
+    FROM public.review AS review_record
+    JOIN public.sale_order_item AS order_item
+        ON review_record.sale_order_item_id = order_item.id
+    JOIN public.sale_order AS sale_order_record
+        ON order_item.sale_order_id = sale_order_record.id
+    WHERE review_record.id = p_review_id
+    FOR KEY SHARE OF review_record;
+
+    -- Validate that the review exists
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Review does not exist.';
+    END IF;
+
+    -- Handle top-level comments
+    IF p_parent_comment_id IS NULL THEN
+
+        -- Review authors cannot create top-level comments
+        -- on their own reviews
+        IF p_member_id = review_author_id THEN
+            RAISE EXCEPTION
+                'You cannot create a top-level comment on your own review.';
+        END IF;
+
+    ELSE
+
+        -- Retrieve the parent comment details
+        SELECT
+            parent_comment.review_id,
+            parent_comment.member_id
+        INTO
+            parent_review_id,
+            parent_author_id
+        FROM public.comment AS parent_comment
+        WHERE parent_comment.id = p_parent_comment_id
+        FOR KEY SHARE OF parent_comment;
+
+        -- Validate that the parent comment exists
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Parent comment does not exist.';
+        END IF;
+
+        -- Ensure the reply belongs to the same review
+        IF parent_review_id <> p_review_id THEN
+            RAISE EXCEPTION
+                'The parent comment belongs to a different review.';
+        END IF;
+
+        -- Review authors may only reply to comments
+        -- written by other members on their own reviews
+        IF p_member_id = review_author_id
+            AND parent_author_id = p_member_id THEN
+
+            RAISE EXCEPTION
+                'You can only reply to comments made by other members on your own review.';
+        END IF;
+
+    END IF;
+
+    -- Insert the validated comment
+    INSERT INTO public.comment (
+        review_id,
+        member_id,
+        parent_comment_id,
+        comment_text
+    )
+    VALUES (
+        p_review_id,
+        p_member_id,
+        p_parent_comment_id,
+        p_comment_text
+    )
+    RETURNING id INTO new_comment_id;
+
+    RETURN new_comment_id;
+
+END;
+$$;
