@@ -508,3 +508,55 @@ BEGIN
 
 END;
 $$;
+
+-- Delete a comment belonging to the member
+CREATE OR REPLACE FUNCTION public.delete_comment(
+    p_member_id INTEGER,
+    p_comment_id INTEGER
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    comment_author_id INTEGER;
+    deleted_comment_id INTEGER;
+
+BEGIN
+    -- Validate that the member exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.member
+        WHERE id = p_member_id
+    ) THEN
+        RAISE EXCEPTION 'Member does not exist.';
+    END IF;
+
+    -- Retrieve the comment author and lock the comment
+    SELECT comment_record.member_id
+    INTO comment_author_id
+    FROM public.comment AS comment_record
+    WHERE comment_record.id = p_comment_id
+    FOR UPDATE;
+
+    -- Validate that the comment exists
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Comment does not exist.';
+    END IF;
+
+    -- Validate comment ownership
+    IF comment_author_id <> p_member_id THEN
+        RAISE EXCEPTION
+            'You can only delete your own comments.';
+    END IF;
+
+    -- Delete the comment
+    -- Associated replies are automatically deleted
+    -- through the self-referencing foreign key
+    DELETE FROM public.comment
+    WHERE id = p_comment_id
+    RETURNING id INTO deleted_comment_id;
+
+    RETURN deleted_comment_id;
+
+END;
+$$;
