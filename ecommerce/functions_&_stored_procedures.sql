@@ -420,3 +420,91 @@ BEGIN
 
 END;
 $$;
+
+-- Retrieve all comments and nested replies for a review
+CREATE OR REPLACE FUNCTION public.get_comments(
+    p_review_id INTEGER
+)
+RETURNS TABLE (
+    id INTEGER,
+    review_id INTEGER,
+    member_id INTEGER,
+    username VARCHAR,
+    parent_comment_id INTEGER,
+    comment_text TEXT,
+    created_at TIMESTAMP WITHOUT TIME ZONE,
+    depth INTEGER
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Validate that the review exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.review AS review_record
+        WHERE review_record.id = p_review_id
+    ) THEN
+        RAISE EXCEPTION 'Review does not exist.';
+    END IF;
+
+    -- Retrieve comments in hierarchical order
+    RETURN QUERY
+    WITH RECURSIVE comment_hierarchy AS (
+
+        -- Retrieve top-level comments
+        SELECT
+            comment_record.id,
+            comment_record.review_id,
+            comment_record.member_id,
+            comment_record.parent_comment_id,
+            comment_record.comment_text,
+            comment_record.created_at,
+            0 AS comment_depth,
+            ARRAY[comment_record.id] AS comment_path
+
+        FROM public.comment AS comment_record
+
+        WHERE comment_record.review_id = p_review_id
+            AND comment_record.parent_comment_id IS NULL
+
+        UNION ALL
+
+        -- Retrieve replies belonging to existing comments
+        SELECT
+            reply.id,
+            reply.review_id,
+            reply.member_id,
+            reply.parent_comment_id,
+            reply.comment_text,
+            reply.created_at,
+            parent_comment.comment_depth + 1,
+            parent_comment.comment_path || reply.id
+
+        FROM public.comment AS reply
+
+        JOIN comment_hierarchy AS parent_comment
+            ON reply.parent_comment_id = parent_comment.id
+
+        WHERE reply.review_id = p_review_id
+    )
+
+    -- Retrieve author details and return the hierarchy
+    SELECT
+        hierarchy.id,
+        hierarchy.review_id,
+        hierarchy.member_id,
+        member_record.username,
+        hierarchy.parent_comment_id,
+        hierarchy.comment_text,
+        hierarchy.created_at,
+        hierarchy.comment_depth
+
+    FROM comment_hierarchy AS hierarchy
+
+    JOIN public.member AS member_record
+        ON hierarchy.member_id = member_record.id
+
+    ORDER BY hierarchy.comment_path;
+
+END;
+$$;
