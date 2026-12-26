@@ -560,3 +560,72 @@ BEGIN
 
 END;
 $$;
+
+-- Retrieve product reviews with associated hierarchical comments
+CREATE OR REPLACE FUNCTION public.get_product_reviews(
+    p_product_id INTEGER
+)
+RETURNS TABLE (
+    id INTEGER,
+    member_id INTEGER,
+    member_username VARCHAR,
+    rating INTEGER,
+    review_text TEXT,
+    created_at TIMESTAMP WITHOUT TIME ZONE,
+    updated_at TIMESTAMP WITHOUT TIME ZONE,
+    comments JSONB
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Validate that the product exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.product AS product_record
+        WHERE product_record.id = p_product_id
+    ) THEN
+        RAISE EXCEPTION 'Product does not exist.';
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        review_record.id,
+        member_record.id,
+        member_record.username,
+        review_record.rating,
+        review_record.review_text,
+        review_record.created_at,
+        review_record.updated_at,
+
+        -- Retrieve and aggregate comments for each review
+        COALESCE(
+            (
+                SELECT jsonb_agg(
+                    to_jsonb(comment_record) - 'ordinality'
+                    ORDER BY comment_record.ordinality
+                )
+                FROM public.get_comments(review_record.id)
+                    WITH ORDINALITY AS comment_record
+            ),
+            '[]'::JSONB
+        ) AS comments
+
+    FROM public.review AS review_record
+
+    JOIN public.sale_order_item AS order_item
+        ON review_record.sale_order_item_id = order_item.id
+
+    JOIN public.sale_order AS sale_order_record
+        ON order_item.sale_order_id = sale_order_record.id
+
+    JOIN public.member AS member_record
+        ON sale_order_record.member_id = member_record.id
+
+    WHERE order_item.product_id = p_product_id
+
+    ORDER BY
+        review_record.updated_at DESC,
+        review_record.id DESC;
+
+END;
+$$;
