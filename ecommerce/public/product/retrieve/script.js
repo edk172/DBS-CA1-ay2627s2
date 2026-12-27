@@ -41,26 +41,64 @@ if (productId) {
 }
 });
 
-// =============================================================
-// TODO: Implement this function to create a comment
-// This function should:
-// 1. Read the review ID and comment text from the form
-// 2. Send a POST request to /api/comment/create
-// 3. Display a success or error message
-// =============================================================
-function createComment(reviewId) {
-  // TODO: Students to implement this function
+// Send authenticated requests to the comment API
+async function requestComment(url, method = "GET", body = null) {
+    const token = localStorage.getItem("token");
+
+    const options = {
+        method,
+        headers: {
+            Authorization: `Bearer ${token}`
+        }
+    };
+
+    if (body !== null) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(url, options);
+    const data = await response.json();
+
+    // Handle invalid or expired authentication
+    if (
+        response.status === 401 ||
+        (response.status === 403 &&
+            data.message === "Invalid or expired token.")
+    ) {
+        localStorage.clear();
+        window.location.href = "/auth/login";
+
+        throw new Error("Your session has expired.");
+    }
+
+    if (!response.ok || !data.success) {
+        throw new Error(
+            data.message || "Unable to complete the comment operation."
+        );
+    }
+
+    return data;
 }
 
-// =============================================================
-// TODO: Implement this function to delete a comment
-// This function should:
-// 1. Read the comment ID from the form
-// 2. Send a DELETE request to /api/comment/delete
-// 3. Display a success or error message
-// =============================================================
-function deleteComment(commentId) {
-  // TODO: Students to implement this function
+// Create a comment or reply
+async function createComment(
+    reviewId,
+    commentText,
+    parentCommentId = null
+) {
+    return requestComment("/api/comment/create", "POST", {
+        reviewId,
+        commentText,
+        parentCommentId
+    });
+}
+
+// Delete a comment
+async function deleteComment(commentId) {
+    return requestComment("/api/comment/delete", "DELETE", {
+        commentId
+    });
 }
 
 async function loadProducts() {
@@ -398,14 +436,28 @@ function renderCommentSection(review) {
 
     const comments = review.comments || [];
 
+    const currentUsername = localStorage.getItem("username");
+
+    const isReviewAuthor =
+        currentUsername === review.memberUsername;
+
     const heading = createElement(
         "h3",
         "comment-section-heading",
         `Comments (${comments.length})`
     );
 
-    commentSection.appendChild(heading);
+    const feedback = createElement(
+        "div",
+        "comment-feedback"
+    );
 
+    feedback.setAttribute("aria-live", "polite");
+    feedback.hidden = true;
+
+    commentSection.append(heading, feedback);
+
+    // Display an empty message when no comments exist
     if (comments.length === 0) {
         const emptyMessage = createElement(
             "p",
@@ -419,23 +471,54 @@ function renderCommentSection(review) {
     // Display comments in the hierarchical order returned by SQL
     comments.forEach((comment) => {
         commentSection.appendChild(
-            createCommentCard(comment, review, comments)
+            createCommentCard(
+                comment,
+                review,
+                comments,
+                commentSection
+            )
         );
     });
+
+    // Only other customers can post top-level comments
+    if (!isReviewAuthor) {
+        commentSection.appendChild(
+            createCommentForm(review, commentSection)
+        );
+    }
 
     return commentSection;
 }
 
 // Create an individual comment or nested reply
-function createCommentCard(comment, review, allComments) {
-    const commentCard = createElement("div", "product-comment");
+function createCommentCard(
+    comment,
+    review,
+    allComments,
+    commentSection
+) {
+    const commentCard = createElement(
+        "div",
+        "product-comment"
+    );
 
-    // Limit visual indentation to keep deep replies readable
+    const currentUsername = localStorage.getItem("username");
+
+    const isCommentOwner =
+        currentUsername === comment.username;
+
+    const isReviewAuthor =
+        currentUsername === review.memberUsername;
+
+    // Limit visual indentation for deeply nested replies
     const indentation = Math.min(Number(comment.depth), 4) * 20;
 
     commentCard.style.marginLeft = `${indentation}px`;
 
-    const header = createElement("div", "comment-header");
+    const header = createElement(
+        "div",
+        "comment-header"
+    );
 
     const username = createElement(
         "strong",
@@ -483,6 +566,7 @@ function createCommentCard(comment, review, allComments) {
         }
     }
 
+    // Display the comment using textContent
     const commentText = createElement(
         "p",
         "comment-text",
@@ -491,6 +575,367 @@ function createCommentCard(comment, review, allComments) {
 
     commentCard.appendChild(commentText);
 
+    // Comment actions
+    const actions = createElement(
+        "div",
+        "comment-actions"
+    );
+
+    // The review author cannot reply to their own comment
+    if (!(isReviewAuthor && isCommentOwner)) {
+        const replyButton = createElement(
+            "button",
+            "comment-action comment-reply-button",
+            "Reply"
+        );
+
+        replyButton.type = "button";
+
+        replyButton.addEventListener("click", () => {
+            openReplyForm(
+                comment,
+                review,
+                commentCard,
+                commentSection
+            );
+        });
+
+        actions.appendChild(replyButton);
+    }
+
+    // Only the comment owner can see the delete button
+    if (isCommentOwner) {
+        const deleteButton = createElement(
+            "button",
+            "comment-action comment-delete-button",
+            "Delete"
+        );
+
+        deleteButton.type = "button";
+
+        deleteButton.addEventListener("click", () => {
+            openDeleteCommentDialog(
+                comment,
+                review,
+                commentSection
+            );
+        });
+
+        actions.appendChild(deleteButton);
+    }
+
+    commentCard.appendChild(actions);
+
     return commentCard;
+}
+
+// Create a form for posting a comment or reply
+function createCommentForm(
+    review,
+    commentSection,
+    parentComment = null
+) {
+    const form = createElement(
+        "form",
+        parentComment
+            ? "comment-form reply-form"
+            : "comment-form"
+    );
+
+    const label = createElement(
+        "label",
+        "comment-form-label",
+        parentComment
+            ? `Reply to @${parentComment.username}`
+            : "Join the discussion"
+    );
+
+    const textInput = createElement(
+        "textarea",
+        "comment-input"
+    );
+
+    textInput.placeholder = parentComment
+        ? "Write your reply..."
+        : "Share your thoughts or ask a question...";
+
+    textInput.rows = 3;
+    textInput.required = true;
+
+    label.appendChild(textInput);
+
+    const actions = createElement(
+        "div",
+        "comment-form-actions"
+    );
+
+    // Only reply forms require a cancel button
+    if (parentComment) {
+        const cancelButton = createElement(
+            "button",
+            "comment-cancel-button",
+            "Cancel"
+        );
+
+        cancelButton.type = "button";
+
+        cancelButton.addEventListener("click", () => {
+            form.remove();
+        });
+
+        actions.appendChild(cancelButton);
+    }
+
+    const submitButton = createElement(
+        "button",
+        "comment-submit-button",
+        parentComment ? "Post Reply" : "Post Comment"
+    );
+
+    submitButton.type = "submit";
+
+    actions.appendChild(submitButton);
+
+    form.append(label, actions);
+
+    // Submit the comment or reply
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const commentText = textInput.value.trim();
+
+        if (!commentText) {
+            showCommentMessage(
+                commentSection,
+                "Please enter a comment.",
+                "error"
+            );
+
+            textInput.focus();
+            return;
+        }
+
+        const parentCommentId = parentComment
+            ? parentComment.id
+            : null;
+
+        await runCommentOperation(
+            review,
+            commentSection,
+            () => createComment(
+                review.id,
+                commentText,
+                parentCommentId
+            )
+        );
+    });
+
+    return form;
+}
+
+// Open a reply form beneath a selected comment
+function openReplyForm(
+    comment,
+    review,
+    commentCard,
+    commentSection
+) {
+    // Display only one reply form at a time within this review
+    const existingReplyForm =
+        commentSection.querySelector(".reply-form");
+
+    if (existingReplyForm) {
+        const isSameComment =
+            existingReplyForm.parentElement === commentCard;
+
+        existingReplyForm.remove();
+
+        if (isSameComment) {
+            return;
+        }
+    }
+
+    const replyForm = createCommentForm(
+        review,
+        commentSection,
+        comment
+    );
+
+    commentCard.appendChild(replyForm);
+
+    replyForm.querySelector("textarea").focus();
+}
+
+// Display comment feedback
+function showCommentMessage(commentSection, message, type) {
+    const feedback = commentSection.querySelector(
+        ".comment-feedback"
+    );
+
+    clearTimeout(feedback.hideTimeout);
+
+    feedback.textContent = message;
+    feedback.className = `comment-feedback ${type}`;
+    feedback.hidden = false;
+
+    if (type === "success") {
+        feedback.hideTimeout = setTimeout(() => {
+            feedback.hidden = true;
+        }, 3000);
+    }
+}
+
+// Execute a comment operation and refresh the comment section
+async function runCommentOperation(
+    review,
+    commentSection,
+    operation
+) {
+    // Prevent duplicate submissions
+    if (commentSection.dataset.busy === "true") {
+        return;
+    }
+
+    commentSection.dataset.busy = "true";
+
+    const controls = commentSection.querySelectorAll(
+        "button, textarea"
+    );
+
+    controls.forEach((control) => {
+        control.disabled = true;
+    });
+
+    let operationResult;
+
+    try {
+        operationResult = await operation();
+
+    } catch (error) {
+        showCommentMessage(
+            commentSection,
+            error.message,
+            "error"
+        );
+
+        commentSection.dataset.busy = "false";
+
+        controls.forEach((control) => {
+            control.disabled = false;
+        });
+
+        return;
+    }
+
+    // Retrieve the latest comments after a successful operation
+    try {
+        const data = await requestComment(
+            `/api/comment/retrieve/${review.id}`
+        );
+
+        review.comments = data.comments;
+
+        const updatedSection = renderCommentSection(review);
+
+        commentSection.replaceWith(updatedSection);
+
+        showCommentMessage(
+            updatedSection,
+            operationResult.message,
+            "success"
+        );
+
+    } catch (error) {
+        showCommentMessage(
+            commentSection,
+            `${operationResult.message} Please refresh the page to load the latest comments.`,
+            "error"
+        );
+    }
+}
+
+// Display a confirmation dialog before deleting a comment
+function openDeleteCommentDialog(
+    comment,
+    review,
+    commentSection
+) {
+    const dialog = createElement(
+        "dialog",
+        "comment-delete-dialog"
+    );
+
+    const heading = createElement(
+        "h2",
+        "",
+        "Delete Comment?"
+    );
+
+    dialog.setAttribute("aria-label", "Delete comment");
+
+    const description = createElement(
+        "p",
+        "",
+        "This comment and any replies beneath it will be permanently deleted."
+    );
+
+    const preview = createElement(
+        "p",
+        "comment-delete-preview",
+        comment.commentText
+    );
+
+    const actions = createElement(
+        "div",
+        "comment-form-actions"
+    );
+
+    const cancelButton = createElement(
+        "button",
+        "comment-cancel-button",
+        "Cancel"
+    );
+
+    const confirmButton = createElement(
+        "button",
+        "comment-confirm-delete-button",
+        "Delete Comment"
+    );
+
+    cancelButton.type = "button";
+    confirmButton.type = "button";
+
+    cancelButton.addEventListener("click", () => {
+        dialog.close();
+    });
+
+    confirmButton.addEventListener("click", async () => {
+        dialog.close();
+
+        await runCommentOperation(
+            review,
+            commentSection,
+            () => deleteComment(comment.id)
+        );
+    });
+
+    dialog.addEventListener("close", () => {
+        dialog.remove();
+    });
+
+    actions.append(cancelButton, confirmButton);
+
+    dialog.append(
+        heading,
+        description,
+        preview,
+        actions
+    );
+
+    document.body.appendChild(dialog);
+
+    dialog.showModal();
+
+    cancelButton.focus();
 }
 
