@@ -62,6 +62,8 @@ document.addEventListener("DOMContentLoaded", () => {
     function createReviewCard(review) {
         const card = createElement("article", "review-card");
 
+        card.id = `review-${review.id}`;
+
         const header = createElement("div", "review-card-header");
 
         const productIcon = createElement(
@@ -191,6 +193,18 @@ document.addEventListener("DOMContentLoaded", () => {
         reviews.forEach((review) => {
             reviewList.appendChild(createReviewCard(review));
         });
+
+        // Scroll to the review selected from the Reviewed tab
+const selectedReviewCard = document.getElementById(
+    window.location.hash.slice(1)
+);
+
+if (selectedReviewCard) {
+    selectedReviewCard.scrollIntoView({
+        block: "center",
+        behavior: "smooth"
+    });
+}
     }
 
     // Retrieve reviews belonging to the logged-in member
