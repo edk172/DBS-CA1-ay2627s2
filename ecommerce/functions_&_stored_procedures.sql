@@ -629,3 +629,407 @@ BEGIN
 
 END;
 $$;
+
+-- Retrieve filtered and summarised sales order data
+CREATE OR REPLACE FUNCTION public.get_sale_order_summary(
+    p_admin_id INTEGER,
+    p_start_date DATE DEFAULT NULL,
+    p_end_date DATE DEFAULT NULL,
+    p_product_type TEXT DEFAULT NULL,
+    p_gender TEXT DEFAULT NULL,
+    p_status TEXT DEFAULT NULL,
+    p_age_group TEXT DEFAULT NULL,
+    p_sort_by TEXT DEFAULT 'order_date',
+    p_product_sort_by TEXT DEFAULT 'revenue_desc'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    result JSONB;
+BEGIN
+
+    -- Validate administrator access
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.member
+        WHERE id = p_admin_id
+        AND role = 1
+    ) THEN
+        RAISE EXCEPTION
+            'Only administrators can access the sales order summary.';
+    END IF;
+
+    -- Treat empty filter values as NULL
+    p_product_type := NULLIF(TRIM(p_product_type), '');
+    p_gender := NULLIF(TRIM(p_gender), '');
+    p_status := NULLIF(TRIM(p_status), '');
+    p_age_group := NULLIF(TRIM(p_age_group), '');
+
+    p_sort_by := COALESCE(
+        NULLIF(TRIM(p_sort_by), ''),
+        'order_date'
+    );
+
+    p_product_sort_by := COALESCE(
+    NULLIF(TRIM(p_product_sort_by), ''),
+    'revenue_desc'
+    );
+
+    -- Validate date range
+    IF p_start_date IS NOT NULL
+        AND p_end_date IS NOT NULL
+        AND p_start_date > p_end_date THEN
+
+        RAISE EXCEPTION
+            'Start date cannot be after end date.';
+    END IF;
+
+    -- Validate order status
+    IF p_status IS NOT NULL
+        AND p_status NOT IN (
+            'COMPLETED',
+            'PACKING',
+            'CANCELLED'
+        ) THEN
+
+        RAISE EXCEPTION 'Invalid order status.';
+    END IF;
+
+    -- Validate age group
+    IF p_age_group IS NOT NULL
+        AND p_age_group NOT IN (
+            'under_18',
+            '18_24',
+            '25_34',
+            '35_44',
+            '45_54',
+            '55_plus'
+        ) THEN
+
+        RAISE EXCEPTION 'Invalid age group.';
+    END IF;
+
+    -- Validate detailed order sorting option
+    IF p_sort_by NOT IN (
+        'order_date',
+        'order_date_asc',
+        'total_amount',
+        'total_amount_asc',
+        'customer_name',
+        'customer_name_desc',
+        'status',
+        'quantity',
+        'quantity_asc'
+    ) THEN
+
+        RAISE EXCEPTION 'Invalid order sorting option.';
+    END IF;
+
+    -- Validate product performance sorting option
+    IF p_product_sort_by NOT IN (
+        'revenue_desc',
+        'revenue_asc',
+        'units_desc',
+        'units_asc',
+        'customers_desc',
+        'orders_desc'
+    ) THEN
+
+        RAISE EXCEPTION 'Invalid product sorting option.';
+    END IF;
+
+    -- Join the four existing tables
+    WITH order_details AS (
+        SELECT
+            sale_order.id AS order_id,
+            sale_order_item.id AS sale_order_item_id,
+            sale_order.order_datetime,
+            member.id AS member_id,
+            member.username AS customer_name,
+            member.gender,
+            product.id AS product_id,
+            product.name AS product_name,
+            product.product_type,
+            sale_order_item.quantity,
+            product.unit_price,
+
+            sale_order_item.quantity * product.unit_price
+                AS total_amount,
+
+            sale_order.status,
+
+            EXTRACT(
+                YEAR FROM AGE(
+                    sale_order.order_datetime::DATE,
+                    member.dob
+                )
+            )::INTEGER AS customer_age
+
+        FROM public.sale_order
+
+        JOIN public.sale_order_item
+            ON sale_order.id = sale_order_item.sale_order_id
+
+        JOIN public.product
+            ON sale_order_item.product_id = product.id
+
+        LEFT JOIN public.member
+            ON sale_order.member_id = member.id
+    ),
+
+    -- Apply all selected filters in combination
+    filtered_orders AS (
+        SELECT *
+        FROM order_details
+        WHERE
+            (
+                p_start_date IS NULL
+                OR order_datetime >= p_start_date
+            )
+            AND (
+                p_end_date IS NULL
+                OR order_datetime < p_end_date + INTERVAL '1 day'
+            )
+            AND (
+                p_product_type IS NULL
+                OR product_type = p_product_type
+            )
+            AND (
+                p_gender IS NULL
+                OR gender = p_gender
+            )
+            AND (
+                p_status IS NULL
+                OR status = p_status
+            )
+            AND (
+                p_age_group IS NULL
+                OR CASE
+                    WHEN customer_age < 18 THEN 'under_18'
+                    WHEN customer_age BETWEEN 18 AND 24 THEN '18_24'
+                    WHEN customer_age BETWEEN 25 AND 34 THEN '25_34'
+                    WHEN customer_age BETWEEN 35 AND 44 THEN '35_44'
+                    WHEN customer_age BETWEEN 45 AND 54 THEN '45_54'
+                    WHEN customer_age >= 55 THEN '55_plus'
+                END = p_age_group
+            )
+    ),
+
+    -- Calculate overall dashboard statistics
+    overall_summary AS (
+        SELECT
+            COUNT(DISTINCT order_id) AS total_orders,
+
+            COALESCE(SUM(total_amount), 0) AS total_order_value,
+
+            COUNT(DISTINCT member_id) AS total_customers,
+
+            COUNT(DISTINCT order_id)
+                FILTER (WHERE status = 'COMPLETED')
+                AS completed_orders,
+
+            COALESCE(
+                SUM(total_amount)
+                    FILTER (WHERE status = 'COMPLETED'),
+                0
+            ) AS total_revenue,
+
+            COALESCE(
+                SUM(quantity)
+                    FILTER (WHERE status = 'COMPLETED'),
+                0
+            ) AS total_units_sold,
+
+            ROUND(
+                COALESCE(
+                    SUM(total_amount)
+                        FILTER (WHERE status = 'COMPLETED')
+                    /
+                    NULLIF(
+                        COUNT(DISTINCT order_id)
+                            FILTER (WHERE status = 'COMPLETED'),
+                        0
+                    ),
+                    0
+                ),
+                2
+            ) AS avg_order_value
+
+        FROM filtered_orders
+    ),
+
+    -- Group completed sales by product
+    product_summary AS (
+        SELECT
+            product_id,
+            product_name,
+            product_type,
+
+            COUNT(DISTINCT order_id) AS total_orders,
+
+            COUNT(DISTINCT member_id) AS total_customers,
+
+            SUM(quantity) AS total_units_sold,
+
+            ROUND(SUM(total_amount), 2) AS total_revenue
+
+        FROM filtered_orders
+
+        WHERE status = 'COMPLETED'
+
+        GROUP BY
+            product_id,
+            product_name,
+            product_type
+    ),
+
+    -- Group completed sales by product category
+    category_summary AS (
+        SELECT
+            COALESCE(product_type, 'Uncategorised')
+                AS product_type,
+
+            COUNT(DISTINCT order_id) AS total_orders,
+
+            SUM(quantity) AS total_units_sold,
+
+            ROUND(SUM(total_amount), 2) AS total_revenue
+
+        FROM filtered_orders
+
+        WHERE status = 'COMPLETED'
+
+        GROUP BY COALESCE(product_type, 'Uncategorised')
+    )
+
+    -- Combine all results into a single JSON response
+    SELECT jsonb_build_object(
+
+        'summary', (
+            SELECT TO_JSONB(overall_summary)
+            FROM overall_summary
+        ),
+
+        'orders', (
+            SELECT COALESCE(
+                JSONB_AGG(
+                    TO_JSONB(filtered_orders)
+                        - 'member_id'
+                        - 'sale_order_item_id'
+
+                    ORDER BY
+                        CASE
+                            WHEN p_sort_by = 'order_date'
+                            THEN order_datetime
+                        END DESC NULLS LAST,
+
+                        CASE
+                            WHEN p_sort_by = 'order_date_asc'
+                            THEN order_datetime
+                        END ASC NULLS LAST,
+
+                        CASE
+                            WHEN p_sort_by = 'total_amount'
+                            THEN total_amount
+                        END DESC NULLS LAST,
+
+                        CASE
+                            WHEN p_sort_by = 'total_amount_asc'
+                            THEN total_amount
+                        END ASC NULLS LAST,
+
+                        CASE
+                            WHEN p_sort_by = 'customer_name'
+                            THEN customer_name
+                        END ASC NULLS LAST,
+
+                        CASE
+                            WHEN p_sort_by = 'customer_name_desc'
+                            THEN customer_name
+                        END DESC NULLS LAST,
+
+                        CASE
+                            WHEN p_sort_by = 'status'
+                            THEN status
+                        END ASC NULLS LAST,
+
+                        CASE
+                            WHEN p_sort_by = 'quantity'
+                            THEN quantity
+                        END DESC NULLS LAST,
+
+                        CASE
+                            WHEN p_sort_by = 'quantity_asc'
+                            THEN quantity
+                        END ASC NULLS LAST,
+
+                        order_datetime DESC,
+                        order_id DESC,
+                        sale_order_item_id ASC
+                ),
+                '[]'::JSONB
+            )
+            FROM filtered_orders
+        ),
+
+        'product_summary', (
+    SELECT COALESCE(
+        JSONB_AGG(
+            TO_JSONB(product_summary)
+
+            ORDER BY
+                CASE
+                    WHEN p_product_sort_by = 'revenue_desc'
+                    THEN total_revenue
+                END DESC NULLS LAST,
+
+                CASE
+                    WHEN p_product_sort_by = 'revenue_asc'
+                    THEN total_revenue
+                END ASC NULLS LAST,
+
+                CASE
+                    WHEN p_product_sort_by = 'units_desc'
+                    THEN total_units_sold
+                END DESC NULLS LAST,
+
+                CASE
+                    WHEN p_product_sort_by = 'units_asc'
+                    THEN total_units_sold
+                END ASC NULLS LAST,
+
+                CASE
+                    WHEN p_product_sort_by = 'customers_desc'
+                    THEN total_customers
+                END DESC NULLS LAST,
+
+                CASE
+                    WHEN p_product_sort_by = 'orders_desc'
+                    THEN total_orders
+                END DESC NULLS LAST,
+
+                product_id ASC
+        ),
+        '[]'::JSONB
+    )
+    FROM product_summary
+),
+
+        'category_summary', (
+            SELECT COALESCE(
+                JSONB_AGG(
+                    TO_JSONB(category_summary)
+                    ORDER BY total_revenue DESC, product_type
+                ),
+                '[]'::JSONB
+            )
+            FROM category_summary
+        )
+
+    ) INTO result;
+
+    RETURN result;
+
+END;
+$$;

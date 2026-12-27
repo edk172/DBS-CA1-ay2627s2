@@ -59,7 +59,14 @@
           <p class="page-subtitle">Filter, sort and analyse sales data across all orders</p>
         </div>
         <div class="title-actions">
-          <button class="btn-export" onclick="exportCSV()">⬇ Export CSV</button>
+          <button
+            id="exportButton"
+            class="btn-export"
+            onclick="exportCSV()"
+            disabled
+          >
+            ⬇ Export CSV
+        </button>
         </div>
       </div>
 
@@ -69,14 +76,24 @@
           <div class="stat-icon" style="background:#e8f4fd;">📋</div>
           <div class="stat-info">
             <div class="stat-value" id="statTotalOrders">–</div>
-            <div class="stat-label">Total Orders</div>
+            <div class="stat-label">Orders with Items</div>
           </div>
         </div>
+        <!-- Total Order Value -->
+        <div class="stat-card">
+          <div class="stat-icon" style="background:#e0f2f1;">🧾</div>
+          <div class="stat-info">
+            <div class="stat-value" id="statTotalOrderValue">–</div>
+            <div class="stat-label">Total Order Value</div>
+          </div>
+        </div>
+
+        <!-- Estimated Completed Sales Revenue -->
         <div class="stat-card">
           <div class="stat-icon" style="background:#d4edda;">💰</div>
           <div class="stat-info">
             <div class="stat-value" id="statTotalRevenue">–</div>
-            <div class="stat-label">Total Revenue</div>
+            <div class="stat-label">Estimated Completed Sales Revenue</div>
           </div>
         </div>
         <div class="stat-card">
@@ -90,7 +107,7 @@
           <div class="stat-icon" style="background:#f8d7da;">📈</div>
           <div class="stat-info">
             <div class="stat-value" id="statAvgOrder">–</div>
-            <div class="stat-label">Avg Order Value</div>
+            <div class="stat-label">Avg Completed Order Value</div>
           </div>
         </div>
       </div>
@@ -147,14 +164,36 @@
             </select>
           </div>
 
-          <!-- Sort By -->
+          <!-- Product Performance Sorting -->
           <div class="filter-group">
-            <label class="filter-label">Sort By</label>
-            <select id="sortBy" class="filter-input">
-              <option value="order_date">Order Date (Latest First)</option>
-              <option value="total_amount">Total Amount (Highest First)</option>
-              <option value="customer_name">Customer Name (A–Z)</option>
-              <option value="status">Status</option>
+            <label class="filter-label" for="productSortBy">
+              Product Performance Sort
+            </label>
+
+            <select id="productSortBy" class="filter-input">
+              <option value="revenue_desc">
+                Revenue (High to Low)
+              </option>
+
+              <option value="revenue_asc">
+                Revenue (Low to High)
+              </option>
+
+              <option value="units_desc">
+                Units Sold (High to Low)
+              </option>
+
+              <option value="units_asc">
+                Units Sold (Low to High)
+              </option>
+
+              <option value="customers_desc">
+                Most Customers
+              </option>
+
+              <option value="orders_desc">
+                Most Orders
+              </option>
             </select>
           </div>
 
@@ -178,6 +217,22 @@
               <option value="CANCELLED">Cancelled</option>
             </select>
           </div>
+            <!-- Age Group Filter -->
+          <div class="filter-group">
+            <label class="filter-label" for="ageGroup">
+              Age Group at Purchase
+            </label>
+
+            <select id="ageGroup" class="filter-input">
+              <option value="">All Ages</option>
+              <option value="under_18">Under 18</option>
+              <option value="18_24">18–24</option>
+              <option value="25_34">25–34</option>
+              <option value="35_44">35–44</option>
+              <option value="45_54">45–54</option>
+              <option value="55_plus">55 and above</option>
+            </select>
+          </div>
 
         </div>
 
@@ -192,11 +247,91 @@
       <!-- Message -->
       <div id="message" class="message hidden"></div>
 
+      <!-- Sales calculation information -->
+<p class="analytics-note">
+  Order values are calculated using current product prices. Total Order Value includes all matching order statuses, while estimated sales revenue and average completed order value include completed orders only.
+</p>
+
+<!-- Revenue by Product Category -->
+<section class="analytics-panel">
+  <div class="analytics-header">
+    <div>
+      <h2>Revenue by Product Category</h2>
+      <p>Estimated sales from completed orders</p>
+    </div>
+  </div>
+
+  <div id="categoryChart" class="category-chart">
+    <p class="analytics-empty">Loading sales data...</p>
+  </div>
+</section>
+
+<!-- Product Sales Summary -->
+<section class="table-panel analytics-panel">
+  <div class="table-panel-header">
+    <h2 class="table-panel-title">
+      Product Sales Performance
+    </h2>
+
+    <span class="table-count" id="productSummaryCount">
+      Loading...
+    </span>
+  </div>
+
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Category</th>
+          <th>Orders</th>
+          <th>Customers</th>
+          <th>Units Sold</th>
+          <th>Estimated Revenue</th>
+        </tr>
+      </thead>
+
+      <tbody id="productSummaryBody">
+        <tr>
+          <td colspan="6" class="table-placeholder">
+            Loading product performance...
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
       <!-- Results Table -->
       <div class="table-panel">
         <div class="table-panel-header">
-          <h2 class="table-panel-title">📋 Results</h2>
-          <span class="table-count" id="resultCount">No data loaded</span>
+          <h2 class="table-panel-title">
+            📋 Detailed Order Records
+          </h2>
+
+          <div class="detail-table-controls">
+
+            <span class="table-count" id="resultCount">
+              No data loaded
+            </span>
+
+            <select
+              id="sortBy"
+              class="filter-input table-sort-select"
+              aria-label="Sort detailed order records"
+              onchange="loadSummary()"
+            >
+              <option value="order_date">Order Date (Latest First)</option>
+              <option value="order_date_asc">Order Date (Oldest First)</option>
+              <option value="total_amount">Total Amount (High to Low)</option>
+              <option value="total_amount_asc">Total Amount (Low to High)</option>
+              <option value="quantity">Quantity (High to Low)</option>
+              <option value="quantity_asc">Quantity (Low to High)</option>
+              <option value="customer_name">Customer (A–Z)</option>
+              <option value="customer_name_desc">Customer (Z–A)</option>
+            </select>
+
+          </div>
         </div>
 
         <div class="table-wrapper">
@@ -205,7 +340,7 @@
               <tr>
                 <th>Order ID</th>
                 <th>Order Date</th>
-                <th>Customer Name</th>
+                <th>Customer Username</th>
                 <th>Gender</th>
                 <th>Product Name</th>
                 <th>Category</th>
