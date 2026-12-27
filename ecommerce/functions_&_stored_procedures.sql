@@ -302,3 +302,330 @@ BEGIN
     RETURN p_review_id;
 END;
 $$;
+
+-- ============================================
+-- COMMENT MANAGEMENT
+-- ============================================
+
+-- Create a top-level comment or a nested reply
+CREATE OR REPLACE FUNCTION public.create_comment(
+    p_member_id INTEGER,
+    p_review_id INTEGER,
+    p_comment_text TEXT,
+    p_parent_comment_id INTEGER DEFAULT NULL
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    review_author_id INTEGER;
+    parent_review_id INTEGER;
+    parent_author_id INTEGER;
+    new_comment_id INTEGER;
+
+BEGIN
+    -- Validate that the member exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.member
+        WHERE id = p_member_id
+    ) THEN
+        RAISE EXCEPTION 'Member does not exist.';
+    END IF;
+
+    -- Validate the comment content
+    IF p_comment_text IS NULL
+        OR p_comment_text !~ '[^[:space:]]' THEN
+
+        RAISE EXCEPTION 'Comment text cannot be empty.';
+    END IF;
+
+    -- Retrieve the review author through the purchase relationship
+    SELECT sale_order_record.member_id
+    INTO review_author_id
+    FROM public.review AS review_record
+    JOIN public.sale_order_item AS order_item
+        ON review_record.sale_order_item_id = order_item.id
+    JOIN public.sale_order AS sale_order_record
+        ON order_item.sale_order_id = sale_order_record.id
+    WHERE review_record.id = p_review_id
+    FOR KEY SHARE OF review_record;
+
+    -- Validate that the review exists
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Review does not exist.';
+    END IF;
+
+    -- Handle top-level comments
+    IF p_parent_comment_id IS NULL THEN
+
+        -- Review authors cannot create top-level comments
+        -- on their own reviews
+        IF p_member_id = review_author_id THEN
+            RAISE EXCEPTION
+                'You cannot create a top-level comment on your own review.';
+        END IF;
+
+    ELSE
+
+        -- Retrieve the parent comment details
+        SELECT
+            parent_comment.review_id,
+            parent_comment.member_id
+        INTO
+            parent_review_id,
+            parent_author_id
+        FROM public.comment AS parent_comment
+        WHERE parent_comment.id = p_parent_comment_id
+        FOR KEY SHARE OF parent_comment;
+
+        -- Validate that the parent comment exists
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Parent comment does not exist.';
+        END IF;
+
+        -- Ensure the reply belongs to the same review
+        IF parent_review_id <> p_review_id THEN
+            RAISE EXCEPTION
+                'The parent comment belongs to a different review.';
+        END IF;
+
+        -- Review authors may only reply to comments
+        -- written by other members on their own reviews
+        IF p_member_id = review_author_id
+            AND parent_author_id = p_member_id THEN
+
+            RAISE EXCEPTION
+                'You can only reply to comments made by other members on your own review.';
+        END IF;
+
+    END IF;
+
+    -- Insert the validated comment
+    INSERT INTO public.comment (
+        review_id,
+        member_id,
+        parent_comment_id,
+        comment_text
+    )
+    VALUES (
+        p_review_id,
+        p_member_id,
+        p_parent_comment_id,
+        p_comment_text
+    )
+    RETURNING id INTO new_comment_id;
+
+    RETURN new_comment_id;
+
+END;
+$$;
+
+-- Retrieve all comments and nested replies for a review
+CREATE OR REPLACE FUNCTION public.get_comments(
+    p_review_id INTEGER
+)
+RETURNS TABLE (
+    id INTEGER,
+    review_id INTEGER,
+    member_id INTEGER,
+    username VARCHAR,
+    parent_comment_id INTEGER,
+    comment_text TEXT,
+    created_at TIMESTAMP WITHOUT TIME ZONE,
+    depth INTEGER
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Validate that the review exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.review AS review_record
+        WHERE review_record.id = p_review_id
+    ) THEN
+        RAISE EXCEPTION 'Review does not exist.';
+    END IF;
+
+    -- Retrieve comments in hierarchical order
+    RETURN QUERY
+    WITH RECURSIVE comment_hierarchy AS (
+
+        -- Retrieve top-level comments
+        SELECT
+            comment_record.id,
+            comment_record.review_id,
+            comment_record.member_id,
+            comment_record.parent_comment_id,
+            comment_record.comment_text,
+            comment_record.created_at,
+            0 AS comment_depth,
+            ARRAY[comment_record.id] AS comment_path
+
+        FROM public.comment AS comment_record
+
+        WHERE comment_record.review_id = p_review_id
+            AND comment_record.parent_comment_id IS NULL
+
+        UNION ALL
+
+        -- Retrieve replies belonging to existing comments
+        SELECT
+            reply.id,
+            reply.review_id,
+            reply.member_id,
+            reply.parent_comment_id,
+            reply.comment_text,
+            reply.created_at,
+            parent_comment.comment_depth + 1,
+            parent_comment.comment_path || reply.id
+
+        FROM public.comment AS reply
+
+        JOIN comment_hierarchy AS parent_comment
+            ON reply.parent_comment_id = parent_comment.id
+
+        WHERE reply.review_id = p_review_id
+    )
+
+    -- Retrieve author details and return the hierarchy
+    SELECT
+        hierarchy.id,
+        hierarchy.review_id,
+        hierarchy.member_id,
+        member_record.username,
+        hierarchy.parent_comment_id,
+        hierarchy.comment_text,
+        hierarchy.created_at,
+        hierarchy.comment_depth
+
+    FROM comment_hierarchy AS hierarchy
+
+    JOIN public.member AS member_record
+        ON hierarchy.member_id = member_record.id
+
+    ORDER BY hierarchy.comment_path;
+
+END;
+$$;
+
+-- Delete a comment belonging to the member
+CREATE OR REPLACE FUNCTION public.delete_comment(
+    p_member_id INTEGER,
+    p_comment_id INTEGER
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    comment_author_id INTEGER;
+    deleted_comment_id INTEGER;
+
+BEGIN
+    -- Validate that the member exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.member
+        WHERE id = p_member_id
+    ) THEN
+        RAISE EXCEPTION 'Member does not exist.';
+    END IF;
+
+    -- Retrieve the comment author and lock the comment
+    SELECT comment_record.member_id
+    INTO comment_author_id
+    FROM public.comment AS comment_record
+    WHERE comment_record.id = p_comment_id
+    FOR UPDATE;
+
+    -- Validate that the comment exists
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Comment does not exist.';
+    END IF;
+
+    -- Validate comment ownership
+    IF comment_author_id <> p_member_id THEN
+        RAISE EXCEPTION
+            'You can only delete your own comments.';
+    END IF;
+
+    -- Delete the comment
+    -- Associated replies are automatically deleted
+    -- through the self-referencing foreign key
+    DELETE FROM public.comment
+    WHERE id = p_comment_id
+    RETURNING id INTO deleted_comment_id;
+
+    RETURN deleted_comment_id;
+
+END;
+$$;
+
+-- Retrieve product reviews with associated hierarchical comments
+CREATE OR REPLACE FUNCTION public.get_product_reviews(
+    p_product_id INTEGER
+)
+RETURNS TABLE (
+    id INTEGER,
+    member_id INTEGER,
+    member_username VARCHAR,
+    rating INTEGER,
+    review_text TEXT,
+    created_at TIMESTAMP WITHOUT TIME ZONE,
+    updated_at TIMESTAMP WITHOUT TIME ZONE,
+    comments JSONB
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Validate that the product exists
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.product AS product_record
+        WHERE product_record.id = p_product_id
+    ) THEN
+        RAISE EXCEPTION 'Product does not exist.';
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        review_record.id,
+        member_record.id,
+        member_record.username,
+        review_record.rating,
+        review_record.review_text,
+        review_record.created_at,
+        review_record.updated_at,
+
+        -- Retrieve and aggregate comments for each review
+        COALESCE(
+            (
+                SELECT jsonb_agg(
+                    to_jsonb(comment_record) - 'ordinality'
+                    ORDER BY comment_record.ordinality
+                )
+                FROM public.get_comments(review_record.id)
+                    WITH ORDINALITY AS comment_record
+            ),
+            '[]'::JSONB
+        ) AS comments
+
+    FROM public.review AS review_record
+
+    JOIN public.sale_order_item AS order_item
+        ON review_record.sale_order_item_id = order_item.id
+
+    JOIN public.sale_order AS sale_order_record
+        ON order_item.sale_order_id = sale_order_record.id
+
+    JOIN public.member AS member_record
+        ON sale_order_record.member_id = member_record.id
+
+    WHERE order_item.product_id = p_product_id
+
+    ORDER BY
+        review_record.updated_at DESC,
+        review_record.id DESC;
+
+END;
+$$;

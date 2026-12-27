@@ -13,6 +13,7 @@ DROP TABLE IF EXISTS public.member CASCADE;
 DROP TABLE IF EXISTS public.member_role CASCADE;
 DROP TABLE IF EXISTS public.product CASCADE;
 DROP TABLE IF EXISTS public.review CASCADE;
+DROP TABLE IF EXISTS public.comment CASCADE;
 
 -- ============================================
 -- CREATE TABLES (Pre-existing schema)
@@ -79,3 +80,46 @@ CREATE TABLE public.review (
         FOREIGN KEY (sale_order_item_id)
         REFERENCES public.sale_order_item(id)
 );
+
+-- Create the comment table to support comments and nested replies
+
+CREATE TABLE public.comment (
+    id SERIAL PRIMARY KEY,
+    review_id INTEGER NOT NULL,
+    member_id INTEGER NOT NULL,
+    parent_comment_id INTEGER,
+    comment_text TEXT NOT NULL,
+    created_at TIMESTAMP WITHOUT TIME ZONE
+        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_comment_review
+        FOREIGN KEY (review_id)
+        REFERENCES public.review(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_comment_member
+        FOREIGN KEY (member_id)
+        REFERENCES public.member(id),
+
+    CONSTRAINT uq_comment_id_review
+        UNIQUE (id, review_id),
+
+    CONSTRAINT fk_comment_parent
+        FOREIGN KEY (parent_comment_id, review_id)
+        REFERENCES public.comment(id, review_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT chk_comment_text
+        CHECK (comment_text ~ '[^[:space:]]'),
+
+    CONSTRAINT chk_comment_not_own_parent
+        CHECK (parent_comment_id <> id)
+);
+
+-- Improve comment retrieval performance
+CREATE INDEX idx_comment_review_id
+ON public.comment(review_id);
+
+-- Improve nested reply retrieval and cascading deletion
+CREATE INDEX idx_comment_parent
+ON public.comment(parent_comment_id, review_id);

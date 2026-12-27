@@ -549,3 +549,287 @@
         padding: 20px;
     }
 }
+
+/* Personalised Review Hub */
+.review-hub {
+    max-width: 1000px;
+}
+
+.review-hub [hidden],
+.review-dialog [hidden] {
+    display: none !important;
+}
+
+/* Purchase Tabs */
+.purchase-tabs {
+    display: flex;
+    gap: 28px;
+    border-bottom: 1px solid #dce4ed;
+    margin-bottom: 24px;
+}
+
+.purchase-tab {
+    background: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding: 14px 4px;
+    color: #64748b;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.purchase-tab.active {
+    color: #0f4c75;
+    border-bottom-color: #1b6ca8;
+}
+
+.tab-count {
+    display: inline-block;
+    background: #e8f4fd;
+    color: #1b6ca8;
+    border-radius: 20px;
+    padding: 3px 9px;
+    margin-left: 6px;
+    font-size: 0.75rem;
+}
+
+/* Purchase Cards */
+.purchase-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.purchase-card {
+    background: #fff;
+    border: 1px solid #dce4ed;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.purchase-card-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    background: #eaf3f8;
+    padding: 14px 20px;
+    font-size: 0.85rem;
+    color: #475569;
+}
+
+.purchase-status {
+    color: #25734c;
+    margin-left: auto;
+    font-weight: 600;
+}
+
+.purchase-card-body {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 24px;
+}
+
+.purchase-image {
+    width: 110px;
+    height: 120px;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #e8f4fd, #d1ecf1);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3.5rem;
+}
+
+.purchase-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.purchase-details h3 {
+    color: #1a1a2e;
+    margin-bottom: 10px;
+}
+
+.purchase-details p {
+    font-size: 0.9rem;
+    color: #64748b;
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+}
+
+.purchase-action {
+    width: 180px;
+    flex-shrink: 0;
+    text-align: center;
+}
+
+.purchase-product-link {
+    display: inline-block;
+    margin-top: 8px;
+    color: #1b6ca8;
+    font-size: 0.85rem;
+}
+
+/* Empty State */
+.purchase-empty {
+    background: #fff;
+    border: 1px solid #e8ecf0;
+    border-radius: 12px;
+    text-align: center;
+    padding: 48px 24px;
+}
+
+.purchase-empty h3 {
+    color: #1a1a2e;
+    margin-bottom: 10px;
+}
+
+.purchase-empty p {
+    color: #64748b;
+}
+
+/* Review Modal */
+.review-dialog {
+    width: min(620px, calc(100% - 32px));
+    max-height: 90vh;
+    overflow-y: auto;
+    margin: auto;
+    padding: 32px;
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 16px 60px rgba(0, 0, 0, 0.25);
+    color: #1a1a2e;
+}
+
+.review-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.65);
+}
+
+.review-dialog h2 {
+    font-size: 1.7rem;
+    margin-bottom: 10px;
+    padding-right: 30px;
+}
+
+.dialog-close-button {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+    background: none;
+    border: none;
+    color: #64748b;
+    font-size: 1.8rem;
+    cursor: pointer;
+}
+
+/* Selected Purchase Inside Modal */
+.selected-purchase-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    margin-bottom: 24px;
+    border-radius: 10px;
+    background: #f0f6fa;
+}
+
+.selected-purchase-image {
+    background: #dceef8;
+    width: 74px;
+    height: 82px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+}
+
+.selected-purchase-details h3 {
+    font-size: 1rem;
+    margin-bottom: 6px;
+}
+
+.selected-purchase-details p {
+    color: #64748b;
+    font-size: 0.85rem;
+    margin-bottom: 8px;
+}
+
+.review-policy-note {
+    color: #64748b;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    margin: 16px 0;
+}
+
+/* Modal Action Buttons */
+.review-dialog-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.modal-cancel-button {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    color: #475569;
+    padding: 12px 20px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.modal-cancel-button:hover {
+    background: #f4f7fb;
+}
+
+.modal-submit-button {
+    flex: 1;
+    background: linear-gradient(135deg, #1b6ca8, #2c7a7b);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    padding: 12px 20px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.modal-submit-button:disabled,
+.modal-cancel-button:disabled,
+.dialog-close-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Responsive Layout */
+@media (max-width: 600px) {
+    .purchase-card-body {
+        flex-wrap: wrap;
+        gap: 16px;
+        padding: 16px;
+    }
+
+    .purchase-image {
+        width: 80px;
+        height: 90px;
+        font-size: 2.5rem;
+    }
+
+    .purchase-action {
+        width: 100%;
+    }
+
+    .purchase-status {
+        margin-left: 0;
+    }
+
+    .review-dialog {
+        padding: 22px;
+    }
+}

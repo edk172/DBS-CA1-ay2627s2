@@ -25,8 +25,10 @@
   <!-- Page Header -->
   <div class="page-header">
     <div class="page-header-inner">
-      <h1>Our Products</h1>
-      <p>Discover our range of premium stainless steel bottles</p>
+      <h1 id="pageTitle">Our Products</h1>
+      <p id="pageSubtitle">
+        Discover our range of premium stainless steel bottles
+      </p>
     </div>
   </div>
 
@@ -34,7 +36,7 @@
   <main class="main-content">
 
     <!-- Search & Filter Bar -->
-    <div class="filter-bar">
+    <div class="filter-bar" id="filterBar">
       <input type="text" id="searchInput" placeholder="🔍  Search products..." class="search-input" oninput="filterProducts()"/>
       <select id="categoryFilter" class="filter-select" onchange="filterProducts()">
         <option value="">All Categories</option>
@@ -61,7 +63,7 @@
     </div>
 
     <!-- Stats Bar -->
-    <div class="stats-bar">
+    <div class="stats-bar" id="statsBar">
       <span id="productCount">Loading products...</span>
     </div>
 
@@ -78,6 +80,71 @@
       <div class="product-card skeleton"></div>
       <div class="product-card skeleton"></div>
     </div>
+
+    <!-- Single Product View -->
+<section id="singleProductView" class="hidden">
+
+    <!-- Back to Product Catalogue -->
+    <a href="/product/retrieve" class="back-to-products">
+        ← Back to Products
+    </a>
+
+    <!-- Product Details -->
+    <div class="product-detail-panel">
+
+        <div class="product-detail-image">
+            🍶
+        </div>
+
+        <div class="product-detail-information">
+
+            <span id="detailProductType"
+                class="detail-product-type"></span>
+
+            <h2 id="detailProductName"></h2>
+
+            <p id="detailProductDescription"
+                class="detail-product-description"></p>
+
+            <p id="detailProductCountry"
+                class="product-country"></p>
+
+            <div class="detail-product-meta">
+
+                <span id="detailProductPrice"
+                    class="product-price"></span>
+
+                <span id="detailProductStock"
+                    class="product-stock"></span>
+
+            </div>
+
+            <button type="button" id="writeReviewButton"
+                class="btn-review">
+                ✍️ Write a Review
+            </button>
+
+        </div>
+    </div>
+
+    <!-- Customer Reviews -->
+    <section class="customer-reviews-section">
+
+        <div class="customer-reviews-header">
+            <h2>Customer Reviews</h2>
+
+            <span id="productReviewCount">
+                Loading reviews...
+            </span>
+        </div>
+
+        <!-- Reviews and comments are rendered dynamically -->
+        <div id="productReviewList"
+            class="product-review-list"></div>
+
+    </section>
+
+</section>
 
   </main>
 

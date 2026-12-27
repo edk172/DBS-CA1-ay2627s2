@@ -36,85 +36,188 @@
     </div>
     </nav>
 
-    <main class="page-container">
-        <section class="review-card">
-            <h1>Write a Review</h1>
+    <!-- Page Header -->
+<div class="page-header">
+    <div class="page-header-inner">
+        <h1>Write a Review</h1>
+        <p>Review your completed purchases and share your experience.</p>
+    </div>
+</div>
 
-            <p class="page-description">
-                Share your experience with products from your completed orders.
+<main class="main-content review-hub">
+
+    <!-- Success and Error Messages -->
+    <div id="message" class="message" role="status" hidden></div>
+
+    <!-- Purchase Tabs -->
+    <div class="purchase-tabs">
+
+        <button type="button"
+            id="toReviewTab"
+            class="purchase-tab active"
+            aria-pressed="true">
+
+            To Review
+            <span id="toReviewCount" class="tab-count">0</span>
+
+        </button>
+
+        <button type="button"
+            id="reviewedTab"
+            class="purchase-tab"
+            aria-pressed="false">
+
+            Reviewed
+            <span id="reviewedCount" class="tab-count">0</span>
+
+        </button>
+
+    </div>
+
+    <!-- Purchase List -->
+    <section id="purchaseList" class="purchase-list">
+        <p>Loading purchases...</p>
+    </section>
+
+</main>
+
+<!-- Review Modal -->
+<dialog id="reviewDialog"
+    class="review-dialog"
+    aria-labelledby="dialogTitle">
+
+    <button type="button"
+        id="closeDialogButton"
+        class="dialog-close-button"
+        aria-label="Close review form">
+        ×
+    </button>
+
+    <h2 id="dialogTitle">How did you like it?</h2>
+
+    <p class="review-subtitle" id="dialogSubtitle">
+        Share your honest experience with your purchase.
+    </p>
+
+    <!-- Modal Feedback -->
+    <div id="modalMessage"
+        class="message"
+        role="status"
+        hidden></div>
+
+    <!-- Selected Product -->
+    <div class="selected-purchase-card">
+
+        <div class="selected-purchase-image">🍶</div>
+
+        <div class="selected-purchase-details">
+            <h3 id="selectedProductName"></h3>
+            <p id="selectedOrderInfo"></p>
+
+            <span id="selectedVerifiedPurchase"
+                class="verified-purchase"
+                hidden>
+                ✓ Verified purchase
+            </span>
+        </div>
+
+    </div>
+
+    <!-- Review Form -->
+    <form id="reviewForm">
+
+        <!-- Order Selection for Multiple Purchases -->
+        <div id="purchaseSelectionGroup"
+            class="form-group"
+            hidden>
+
+            <label for="purchaseSelect">
+                Which purchase are you reviewing?
+            </label>
+
+            <select id="purchaseSelect"></select>
+
+        </div>
+
+        <!-- Rating -->
+        <div class="form-group">
+
+            <label id="ratingLabel">Your overall rating</label>
+
+            <input type="hidden" id="rating" name="rating">
+
+            <div class="rating-stars"
+                role="group"
+                aria-labelledby="ratingLabel">
+
+                <button type="button" class="rating-star"
+                    data-rating="1" aria-label="1 star"
+                    aria-pressed="false">☆</button>
+
+                <button type="button" class="rating-star"
+                    data-rating="2" aria-label="2 stars"
+                    aria-pressed="false">☆</button>
+
+                <button type="button" class="rating-star"
+                    data-rating="3" aria-label="3 stars"
+                    aria-pressed="false">☆</button>
+
+                <button type="button" class="rating-star"
+                    data-rating="4" aria-label="4 stars"
+                    aria-pressed="false">☆</button>
+
+                <button type="button" class="rating-star"
+                    data-rating="5" aria-label="5 stars"
+                    aria-pressed="false">☆</button>
+
+            </div>
+
+            <p id="ratingDescription"
+                class="rating-description"
+                aria-live="polite">
+                Select a rating
             </p>
 
-            <div id="message" class="message" role="status" hidden></div>
+        </div>
 
-            <form id="reviewForm">
+        <!-- Review Content -->
+        <div class="form-group">
 
-                <div class="form-group">
-                    <label for="purchaseSelect">Purchased Product</label>
+            <label for="reviewText">Your Review</label>
 
-                    <select id="purchaseSelect" name="saleOrderItemId">
-                        <option value="">Loading eligible purchases...</option>
-                    </select>
+            <textarea id="reviewText"
+                name="reviewText"
+                rows="5"
+                placeholder="Tell us about your experience..."></textarea>
 
-                    <p id="purchaseInfo" class="helper-text"></p>
-                </div>
+        </div>
 
-                <div class="form-group">
-                    <label id="ratingLabel">Rating</label>
+        <p class="review-policy-note">
+            🛡 One review per product per completed order.
+        </p>
 
-                    <input type="hidden" id="rating" name="rating" value="">
+    </form>
 
-                    <div class="rating-stars" role="group" aria-labelledby="ratingLabel">
+    <!-- Modal Actions -->
+    <div class="review-dialog-actions">
 
-                        <button type="button" class="rating-star" data-rating="1"
-                        aria-label="1 star" aria-pressed="false">☆</button>
+        <button type="button"
+            id="cancelReviewButton"
+            class="modal-cancel-button">
+            Cancel
+        </button>
 
-                        <button type="button" class="rating-star" data-rating="2"
-                        aria-label="2 stars" aria-pressed="false">☆</button>
+        <button type="submit"
+            form="reviewForm"
+            id="submitButton"
+            class="modal-submit-button"
+            disabled>
+            Submit Review
+        </button>
 
-                        <button type="button" class="rating-star" data-rating="3"
-                        aria-label="3 stars" aria-pressed="false">☆</button>
+    </div>
 
-                        <button type="button" class="rating-star" data-rating="4"
-                        aria-label="4 stars" aria-pressed="false">☆</button>
-
-                        <button type="button" class="rating-star" data-rating="5"
-                        aria-label="5 stars" aria-pressed="false">☆</button>
-                    </div>
-
-                    <span id="ratingDescription" class="rating-description" aria-live="polite">
-                        Select a rating
-                    </span>
-                </div>
-
-                <div class="form-group">
-                    <label for="reviewText">Your Review</label>
-
-                    <textarea
-                        id="reviewText"
-                        name="reviewText"
-                        rows="5"
-                        placeholder="Tell us about your experience..."
-                    ></textarea>
-                </div>
-
-                <div class="form-actions">
-                    <a href="/review/retrieve/all" class="btn-secondary">
-                        Cancel
-                    </a>
-
-                    <button
-                        type="submit"
-                        id="submitButton"
-                        class="btn-primary"
-                        disabled
-                    >
-                        Submit Review
-                    </button>
-                </div>
-
-            </form>
-        </section>
-    </main>
+</dialog>
 
     <footer class="footer">
     <p>© 2025 HydroMax Shop · ST0525 Database Systems CA1</p>
