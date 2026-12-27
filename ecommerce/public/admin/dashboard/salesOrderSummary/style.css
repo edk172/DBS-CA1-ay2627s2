@@ -167,7 +167,7 @@ body {
 /* ── Stat Cards ── */
 .stat-cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 16px;
   margin-bottom: 24px;
 }
@@ -486,4 +486,194 @@ body {
   .stat-cards { grid-template-columns: repeat(2, 1fr); }
   .filter-grid { grid-template-columns: 1fr; }
   .dashboard-main { padding: 16px; }
+}
+
+/* Sales calculation information */
+.analytics-note {
+    font-size: 0.8rem;
+    color: #64748b;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+/* Analytics panels */
+.analytics-panel {
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+    margin-bottom: 24px;
+    overflow: hidden;
+}
+
+.analytics-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.analytics-header h2 {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin-bottom: 5px;
+}
+
+.analytics-header p {
+    color: #64748b;
+    font-size: 0.82rem;
+}
+
+/* Category revenue chart */
+.category-chart {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.chart-row {
+    display: grid;
+    grid-template-columns: 160px minmax(60px, 1fr) 110px;
+    gap: 20px;
+    align-items: center;
+}
+
+.chart-label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #334155;
+    overflow-wrap: anywhere;
+}
+
+.chart-track {
+    height: 20px;
+    border-radius: 5px;
+    background: #edf2f6;
+    overflow: hidden;
+}
+
+.chart-bar {
+    height: 100%;
+    border-radius: 5px;
+    background: linear-gradient(
+        90deg,
+        #1b6ca8,
+        #2c7a7b
+    );
+    transition: width 0.35s ease;
+}
+
+.chart-value {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #16577f;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.analytics-empty {
+    padding: 24px 12px;
+    font-size: 0.88rem;
+    text-align: center;
+    color: #64748b;
+}
+
+/* Table improvements */
+.category-badge {
+    background: #e8f4fd;
+    color: #1b6ca8;
+}
+
+.product-summary-name,
+.order-id {
+    font-weight: 600;
+}
+
+.amount-cell {
+    font-weight: 600;
+    color: #16577f;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Disabled controls */
+.btn-export:disabled,
+.btn-search:disabled,
+.btn-reset:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.filter-input:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+/* Prevent long values from breaking stat cards */
+.stat-info {
+    min-width: 0;
+}
+
+.stat-label {
+    line-height: 1.4;
+}
+
+/* Responsive analytics */
+@media (max-width: 768px) {
+    .chart-row {
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+    }
+
+    .chart-track {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .chart-value {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .category-chart {
+        padding: 16px;
+    }
+
+    .page-title-bar {
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+}
+
+/* Detailed order sorting controls */
+.detail-table-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.table-sort-select {
+    width: auto;
+    min-width: 220px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    background: #ffffff;
+}
+
+.table-panel-header {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+@media (max-width: 768px) {
+    .detail-table-controls {
+        width: 100%;
+    }
+
+    .table-sort-select {
+        flex: 1;
+        min-width: 0;
+    }
 }

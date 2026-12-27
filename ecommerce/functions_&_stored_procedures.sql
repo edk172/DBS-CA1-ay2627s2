@@ -639,7 +639,8 @@ CREATE OR REPLACE FUNCTION public.get_sale_order_summary(
     p_gender TEXT DEFAULT NULL,
     p_status TEXT DEFAULT NULL,
     p_age_group TEXT DEFAULT NULL,
-    p_sort_by TEXT DEFAULT 'order_date'
+    p_sort_by TEXT DEFAULT 'order_date',
+    p_product_sort_by TEXT DEFAULT 'revenue_desc'
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -668,6 +669,11 @@ BEGIN
     p_sort_by := COALESCE(
         NULLIF(TRIM(p_sort_by), ''),
         'order_date'
+    );
+
+    p_product_sort_by := COALESCE(
+    NULLIF(TRIM(p_product_sort_by), ''),
+    'revenue_desc'
     );
 
     -- Validate date range
@@ -704,16 +710,33 @@ BEGIN
         RAISE EXCEPTION 'Invalid age group.';
     END IF;
 
-    -- Validate sorting option
+    -- Validate detailed order sorting option
     IF p_sort_by NOT IN (
         'order_date',
+        'order_date_asc',
         'total_amount',
+        'total_amount_asc',
         'customer_name',
+        'customer_name_desc',
         'status',
-        'quantity'
+        'quantity',
+        'quantity_asc'
     ) THEN
 
-        RAISE EXCEPTION 'Invalid sorting option.';
+        RAISE EXCEPTION 'Invalid order sorting option.';
+    END IF;
+
+    -- Validate product performance sorting option
+    IF p_product_sort_by NOT IN (
+        'revenue_desc',
+        'revenue_asc',
+        'units_desc',
+        'units_asc',
+        'customers_desc',
+        'orders_desc'
+    ) THEN
+
+        RAISE EXCEPTION 'Invalid product sorting option.';
     END IF;
 
     -- Join the four existing tables
@@ -797,6 +820,8 @@ BEGIN
     overall_summary AS (
         SELECT
             COUNT(DISTINCT order_id) AS total_orders,
+
+            COALESCE(SUM(total_amount), 0) AS total_order_value,
 
             COUNT(DISTINCT member_id) AS total_customers,
 
@@ -900,14 +925,29 @@ BEGIN
                         END DESC NULLS LAST,
 
                         CASE
+                            WHEN p_sort_by = 'order_date_asc'
+                            THEN order_datetime
+                        END ASC NULLS LAST,
+
+                        CASE
                             WHEN p_sort_by = 'total_amount'
                             THEN total_amount
                         END DESC NULLS LAST,
 
                         CASE
+                            WHEN p_sort_by = 'total_amount_asc'
+                            THEN total_amount
+                        END ASC NULLS LAST,
+
+                        CASE
                             WHEN p_sort_by = 'customer_name'
                             THEN customer_name
                         END ASC NULLS LAST,
+
+                        CASE
+                            WHEN p_sort_by = 'customer_name_desc'
+                            THEN customer_name
+                        END DESC NULLS LAST,
 
                         CASE
                             WHEN p_sort_by = 'status'
@@ -919,6 +959,11 @@ BEGIN
                             THEN quantity
                         END DESC NULLS LAST,
 
+                        CASE
+                            WHEN p_sort_by = 'quantity_asc'
+                            THEN quantity
+                        END ASC NULLS LAST,
+
                         order_datetime DESC,
                         order_id DESC,
                         sale_order_item_id ASC
@@ -929,15 +974,47 @@ BEGIN
         ),
 
         'product_summary', (
-            SELECT COALESCE(
-                JSONB_AGG(
-                    TO_JSONB(product_summary)
-                    ORDER BY total_revenue DESC, product_id
-                ),
-                '[]'::JSONB
-            )
-            FROM product_summary
+    SELECT COALESCE(
+        JSONB_AGG(
+            TO_JSONB(product_summary)
+
+            ORDER BY
+                CASE
+                    WHEN p_product_sort_by = 'revenue_desc'
+                    THEN total_revenue
+                END DESC NULLS LAST,
+
+                CASE
+                    WHEN p_product_sort_by = 'revenue_asc'
+                    THEN total_revenue
+                END ASC NULLS LAST,
+
+                CASE
+                    WHEN p_product_sort_by = 'units_desc'
+                    THEN total_units_sold
+                END DESC NULLS LAST,
+
+                CASE
+                    WHEN p_product_sort_by = 'units_asc'
+                    THEN total_units_sold
+                END ASC NULLS LAST,
+
+                CASE
+                    WHEN p_product_sort_by = 'customers_desc'
+                    THEN total_customers
+                END DESC NULLS LAST,
+
+                CASE
+                    WHEN p_product_sort_by = 'orders_desc'
+                    THEN total_orders
+                END DESC NULLS LAST,
+
+                product_id ASC
         ),
+        '[]'::JSONB
+    )
+    FROM product_summary
+),
 
         'category_summary', (
             SELECT COALESCE(

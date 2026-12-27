@@ -14,7 +14,8 @@ async function getSaleOrderSummary(req, res) {
             gender: req.query.gender,
             status: req.query.status,
             ageGroup: req.query.ageGroup,
-            sortBy: req.query.sortBy
+            sortBy: req.query.sortBy,
+            productSortBy: req.query.productSortBy
         };
 
         // Ensure each supplied filter is a single string

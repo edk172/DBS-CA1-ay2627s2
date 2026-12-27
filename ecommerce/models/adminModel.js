@@ -9,7 +9,8 @@ async function getSaleOrderSummary(adminId, filters) {
         gender,
         status,
         ageGroup,
-        sortBy
+        sortBy,
+        productSortBy
     } = filters;
 
     const result = await db.query(
@@ -22,7 +23,8 @@ async function getSaleOrderSummary(adminId, filters) {
             $5::TEXT,
             $6::TEXT,
             $7::TEXT,
-            $8::TEXT
+            $8::TEXT,
+            $9::TEXT
         ) AS summary_data
         `,
         [
@@ -33,7 +35,8 @@ async function getSaleOrderSummary(adminId, filters) {
             gender || null,
             status || null,
             ageGroup || null,
-            sortBy || "order_date"
+            sortBy || "order_date",
+            productSortBy || "revenue_desc"
         ]
     );
 
